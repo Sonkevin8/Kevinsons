@@ -123,7 +123,7 @@ function App() {
       {/* ── HERO ── */}
       <section className="hero" id="hero">
         <div style={{position: 'relative', zIndex: 1, maxWidth: 760, margin: '0 auto'}}>
-          <div className="hero-badge">Auckland's Trusted Electricians</div>
+          <div className="hero-badge">Auckland's Trusted Maintenance Company</div>
           <h1 className="hero-title">
             Complete Maintenance Solutions,<br /><span>Every Time.</span>
           </h1>
