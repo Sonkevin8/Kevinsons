@@ -1,5 +1,5 @@
 {
-  "name": "gemini-electricals",
+  "name": "kevinsons",
   "version": "0.1.0",
   "private": true,
   "dependencies": {
@@ -33,6 +33,8 @@
     ]
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^7.0.0",
+    "@testing-library/react": "^16.3.2",
     "sharp": "^0.35.1"
   }
 }

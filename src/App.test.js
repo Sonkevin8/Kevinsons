@@ -1,8 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import App from './App';
 
-test('renders learn react link', () => {
+test('renders Kevinsons maintenance branding', () => {
   render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+  expect(screen.getByText(/Complete Maintenance Solutions/i)).toBeInTheDocument();
+  expect(
+    screen.getByText(/all aspects of residential and commercial maintenance work/i)
+  ).toBeInTheDocument();
 });
