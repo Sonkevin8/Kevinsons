@@ -44,21 +44,21 @@ const svg = `
   <!-- Left decorative vertical line -->
   <rect x="70" y="60" width="4" height="510" rx="2" fill="#fbb040" fill-opacity="0.35"/>
 
-  <!-- Lightning bolt icon -->
-  <text x="108" y="232" font-family="Arial" font-size="96" fill="#fbb040" opacity="0.95">&#x26A1;</text>
+  <!-- Tool icon -->
+  <text x="108" y="232" font-family="Arial" font-size="96" fill="#fbb040" opacity="0.95">&#x1F6E0;</text>
 
   <!-- Company name -->
   <text x="108" y="308"
     font-family="Arial Black, Arial" font-weight="900" font-size="72"
-    fill="#ffffff" letter-spacing="-1">Gemini</text>
+    fill="#ffffff" letter-spacing="-1">Kevinsons</text>
   <text x="108" y="390"
     font-family="Arial Black, Arial" font-weight="900" font-size="72"
-    fill="url(#gold)" letter-spacing="-1">Electrical</text>
+    fill="url(#gold)" letter-spacing="-1">Maintenance</text>
 
   <!-- Tagline -->
   <text x="108" y="440"
     font-family="Arial, sans-serif" font-weight="400" font-size="28"
-    fill="#7aaec8" letter-spacing="0.5">Quality Electrical Work, Every Time.</text>
+    fill="#7aaec8" letter-spacing="0.5">All Aspects of Maintenance Work.</text>
 
   <!-- Divider line -->
   <line x1="108" y1="468" x2="660" y2="468" stroke="#fbb040" stroke-opacity="0.4" stroke-width="1.5"/>
@@ -70,7 +70,7 @@ const svg = `
   </text>
   <text x="340" y="502"
     font-family="Arial, sans-serif" font-size="24" fill="#9bbdd1">
-    &#x2709;  mail@geminielectrical.co.nz
+    &#x2709;  info@kevinsons.co.nz
   </text>
 
   <!-- Badge pill: Auckland -->
@@ -85,14 +85,14 @@ const svg = `
     fill="#fbb040" letter-spacing="2">OUR SERVICES</text>
 
   ${[
-    'House Rewiring',
-    'New Installations',
-    'Commercial Fitouts',
-    'Lighting Upgrades',
-    'Switchboard Upgrades',
-    'Electrical Repairs',
+    'General Property Maintenance',
+    'Repairs and Fixes',
+    'Carpentry and Joinery',
+    'Painting and Touch-Ups',
+    'Plumbing Maintenance',
+    'Interior and Exterior Upkeep',
     'Safety Inspections',
-    '24/7 Emergency Callouts',
+    '24/7 Emergency Maintenance',
   ].map((s, i) => `
   <circle cx="775" cy="${210 + i * 50}" r="5" fill="#fbb040"/>
   <text x="795" y="${217 + i * 50}"
@@ -105,7 +105,7 @@ const svg = `
     fill="#fbb040" fill-opacity="0.1" stroke="#fbb040" stroke-opacity="0.3" stroke-width="1"/>
   <text x="945" y="596" text-anchor="middle"
     font-family="Arial, sans-serif" font-weight="700" font-size="16"
-    fill="#fbb040" letter-spacing="1">&#x2713;  REGISTERED ELECTRICIAN</text>
+    fill="#fbb040" letter-spacing="1">&#x2713;  TRUSTED MAINTENANCE COMPANY</text>
 </svg>
 `;
 
