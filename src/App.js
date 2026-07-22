@@ -10,17 +10,17 @@ const services = [
   },
   {
     icon: '🧰',
-    title: 'Repairs & Fixes',
+    title: 'Repairs and Fixes',
     desc: 'Fast, reliable repairs for everyday maintenance issues around your property.',
   },
   {
     icon: '🪚',
-    title: 'Carpentry & Joinery',
+    title: 'Carpentry and Joinery',
     desc: 'Practical carpentry support for doors, fittings, frames, and general timber repairs.',
   },
   {
     icon: '🖌️',
-    title: 'Painting & Touch-Ups',
+    title: 'Painting and Touch-Ups',
     desc: 'Interior and exterior painting, patching, and finishing to refresh your spaces.',
   },
   {
@@ -30,7 +30,7 @@ const services = [
   },
   {
     icon: '🧹',
-    title: 'Interior & Exterior Upkeep',
+    title: 'Interior and Exterior Upkeep',
     desc: 'Scheduled maintenance services for both indoor and outdoor areas.',
   },
   {
