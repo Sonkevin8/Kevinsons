@@ -1,70 +1,78 @@
-# Getting Started with Create React App
+# Kevinsons Ltd Website
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Marketing website + admin content editor backed by Supabase.
 
-## Available Scripts
+## Local Development
 
-In the project directory, you can run:
+Install dependencies:
 
-### `npm start`
+```bash
+npm install
+```
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+Create env file:
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+```bash
+cp .env.example .env
+```
 
-### `npm test`
+Set values in `.env`:
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```bash
+REACT_APP_SUPABASE_URL=your-supabase-url
+REACT_APP_SUPABASE_ANON_KEY=your-supabase-anon-key
+```
 
-### `npm run build`
+Start dev server:
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+```bash
+npm start
+```
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+Build for production:
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+```bash
+npm run build
+```
 
-### `npm run eject`
+## Deploy To Vercel
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+This repo is pre-configured for Vercel with `vercel.json`:
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+- Build command: `npm run build`
+- Output directory: `build`
+- SPA rewrites to `index.html`
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+### Option 1: Vercel Dashboard (recommended)
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+1. Push this repo to GitHub.
+2. In Vercel, click **Add New Project**.
+3. Import this repository.
+4. Add environment variables in Project Settings:
+	- `REACT_APP_SUPABASE_URL`
+	- `REACT_APP_SUPABASE_ANON_KEY`
+5. Click **Deploy**.
 
-## Learn More
+### Option 2: Vercel CLI
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+```bash
+npm i -g vercel
+vercel
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+During setup:
 
-### Code Splitting
+- Link to existing project or create a new one.
+- Keep detected framework/build settings.
+- Add env vars when prompted, or later in Vercel project settings.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+For production deploy:
 
-### Analyzing the Bundle Size
+```bash
+vercel --prod
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+## Notes
 
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+- This app is a client-side React app. All `REACT_APP_*` values are exposed to the browser by design.
+- Keep using the Supabase anon key (not service role key) in Vercel env vars.

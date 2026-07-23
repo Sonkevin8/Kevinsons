@@ -1,276 +1,497 @@
-
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './App.css';
+import defaultContent from './defaultContent';
+import { supabase } from './lib/supabaseClient';
 
-const services = [
-  {
-    icon: '🏠',
-    title: 'House Rewiring',
-    desc: 'Full residential rewiring services to bring your home up to current safety standards.',
-  },
-  {
-    icon: '⚡',
-    title: 'New Installations',
-    desc: 'Expert installation of new electrical systems for renovations, extensions, and new builds.',
-  },
-  {
-    icon: '🏢',
-    title: 'Commercial Fitouts',
-    desc: 'End-to-end electrical solutions for retail, office, and industrial commercial spaces.',
-  },
-  {
-    icon: '💡',
-    title: 'Lighting Upgrades',
-    desc: 'Energy-efficient LED and smart lighting upgrades for every room and outdoor area.',
-  },
-  {
-    icon: '🔌',
-    title: 'Switchboard Upgrades',
-    desc: 'Modern switchboard replacements and upgrades for improved safety and capacity.',
-  },
-  {
-    icon: '🔧',
-    title: 'Electrical Repairs',
-    desc: 'Fast, reliable fault-finding and repair for all electrical issues, big or small.',
-  },
-  {
-    icon: '🛡️',
-    title: 'Safety Inspections',
-    desc: 'Comprehensive electrical inspections and certificates to keep your property compliant.',
-  },
-  {
-    icon: '🚨',
-    title: '24/7 Emergency Callouts',
-    desc: 'Round-the-clock emergency response for urgent electrical faults and hazards.',
-  },
-];
+const siteSlug = 'landing-page';
 
-const navLinks = [
-  { href: '#about',   label: 'About' },
-  { href: '#services', label: 'Services' },
-  { href: '#why-us',  label: 'Why Us' },
-  { href: '#contact', label: 'Contact Us' },
-];
+const deepClone = value => JSON.parse(JSON.stringify(value));
+
+const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+const mergeWithDefaults = (defaults, source) => {
+  if (Array.isArray(defaults)) {
+    return Array.isArray(source) ? source : defaults;
+  }
+
+  if (isPlainObject(defaults)) {
+    const result = { ...defaults };
+    if (isPlainObject(source)) {
+      Object.keys(source).forEach(key => {
+        result[key] = key in defaults ? mergeWithDefaults(defaults[key], source[key]) : source[key];
+      });
+    }
+    return result;
+  }
+
+  return source ?? defaults;
+};
+
+const upsertMetaTag = (selector, attributes) => {
+  let tag = document.head.querySelector(selector);
+
+  if (!tag) {
+    tag = document.createElement('meta');
+    document.head.appendChild(tag);
+  }
+
+  Object.entries(attributes).forEach(([name, value]) => {
+    tag.setAttribute(name, value);
+  });
+};
+
+const humanizeKey = value =>
+  String(value)
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^./, char => char.toUpperCase());
+
+const formatFieldPath = path =>
+  path
+    .map(part => (typeof part === 'number' ? `#${part + 1}` : humanizeKey(part)))
+    .join(' / ');
+
+const collectTextFields = (node, path = []) => {
+  if (typeof node === 'string') {
+    return [{ path, value: node, label: formatFieldPath(path) }];
+  }
+
+  if (Array.isArray(node)) {
+    return node.flatMap((item, index) => collectTextFields(item, [...path, index]));
+  }
+
+  if (isPlainObject(node)) {
+    return Object.keys(node).flatMap(key => collectTextFields(node[key], [...path, key]));
+  }
+
+  return [];
+};
+
+const setValueAtPath = (target, path, value) => {
+  let cursor = target;
+
+  for (let index = 0; index < path.length - 1; index += 1) {
+    cursor = cursor[path[index]];
+  }
+
+  cursor[path[path.length - 1]] = value;
+};
 
 function App() {
+  const [content, setContent] = useState(() => deepClone(defaultContent));
   const [form, setForm] = useState({ name: '', email: '', message: '' });
   const [menuOpen, setMenuOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [session, setSession] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [jsonDraft, setJsonDraft] = useState(JSON.stringify(defaultContent, null, 2));
+  const [editorView, setEditorView] = useState('form');
+  const [status, setStatus] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [loadingContent, setLoadingContent] = useState(false);
 
   const closeMenu = () => setMenuOpen(false);
+  const ui = content.ui || defaultContent.ui;
 
   const handleChange = e => setForm({ ...form, [e.target.name]: e.target.value });
 
   const handleSubmit = e => {
     e.preventDefault();
-    window.location.href = `mailto:mail@geminielectrical.co.nz?subject=Quote Request from ${encodeURIComponent(form.name)}&body=${encodeURIComponent(form.message + '\n\nReply to: ' + form.email)}`;
+    const subject = `${ui.common.quoteRequestSubjectPrefix} ${encodeURIComponent(form.name)}`;
+    const body = encodeURIComponent(`${form.message}\n\n${ui.common.mailReplyToPrefix} ${form.email}`);
+    window.location.href = `mailto:${content.contact.email}?subject=${subject}&body=${body}`;
   };
+
+  const loadContentFromDatabase = useCallback(async () => {
+    if (!supabase) return;
+
+    setLoadingContent(true);
+    const { data, error } = await supabase.rpc('kevinsons_get_site_content', {
+      p_slug: siteSlug,
+    });
+
+    if (error) {
+      setStatus(`${ui.admin.statuses.contentLoadFailedPrefix} ${error.message}`);
+      setLoadingContent(false);
+      return;
+    }
+
+    if (data) {
+      const mergedContent = mergeWithDefaults(defaultContent, data);
+      setContent(mergedContent);
+      setJsonDraft(JSON.stringify(mergedContent, null, 2));
+      setStatus('');
+    }
+
+    setLoadingContent(false);
+  }, [ui.admin.statuses.contentLoadFailedPrefix]);
+
+  useEffect(() => {
+    loadContentFromDatabase();
+  }, [loadContentFromDatabase]);
+
+  useEffect(() => {
+    if (!supabase) {
+      setIsAdmin(false);
+      return;
+    }
+
+    let active = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) {
+        setSession(data.session ?? null);
+      }
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !session) {
+      setIsAdmin(false);
+      return;
+    }
+
+    const loadProfile = async () => {
+      const { data, error } = await supabase.rpc('kevinsons_is_admin');
+
+      if (error) {
+        setIsAdmin(false);
+        setStatus(`${ui.admin.statuses.adminCheckFailedPrefix} ${error.message}`);
+        return;
+      }
+
+      const userIsAdmin = Boolean(data);
+      setIsAdmin(userIsAdmin);
+
+      if (userIsAdmin) {
+        loadContentFromDatabase();
+      } else {
+        setStatus(ui.admin.statuses.notAdminText);
+      }
+    };
+
+    loadProfile();
+  }, [loadContentFromDatabase, session, ui.admin.statuses.adminCheckFailedPrefix, ui.admin.statuses.notAdminText]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setAdminOpen(false);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    const { seo } = content;
+    if (seo?.title) {
+      document.title = seo.title;
+    }
+
+    if (seo?.description) {
+      upsertMetaTag('meta[name="description"]', { name: 'description', content: seo.description });
+      upsertMetaTag('meta[property="og:description"]', { property: 'og:description', content: seo.description });
+      upsertMetaTag('meta[name="twitter:description"]', { name: 'twitter:description', content: seo.description });
+    }
+
+    if (seo?.keywords) {
+      upsertMetaTag('meta[name="keywords"]', { name: 'keywords', content: seo.keywords });
+    }
+
+    if (seo?.title) {
+      upsertMetaTag('meta[property="og:title"]', { property: 'og:title', content: seo.title });
+      upsertMetaTag('meta[name="twitter:title"]', { name: 'twitter:title', content: seo.title });
+    }
+  }, [content]);
+
+  const handleLogin = async e => {
+    e.preventDefault();
+
+    if (!supabase) {
+      setStatus(ui.admin.statuses.supabaseMissingSetupText);
+      return;
+    }
+
+    setStatus(ui.admin.statuses.signingIn);
+    const { error } = await supabase.auth.signInWithPassword({
+      email: authEmail,
+      password: authPassword,
+    });
+
+    if (error) {
+      setStatus(error.message);
+      return;
+    }
+
+    setStatus(ui.admin.statuses.signedInChecking);
+  };
+
+  const handleLogout = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setStatus(ui.admin.statuses.signedOut);
+    setIsAdmin(false);
+    setAdminOpen(false);
+  };
+
+  const handleSaveContent = async () => {
+    if (!supabase) {
+      setStatus(ui.admin.statuses.supabaseNotConfigured);
+      return;
+    }
+
+    let parsed;
+
+    try {
+      parsed = JSON.parse(jsonDraft);
+    } catch (error) {
+      setStatus(`${ui.admin.statuses.invalidJsonPrefix} ${error.message}`);
+      return;
+    }
+
+    setSaving(true);
+    setStatus(ui.admin.statuses.savingContent);
+
+    const { error } = await supabase.rpc('kevinsons_upsert_site_content', {
+      p_slug: siteSlug,
+      p_content: parsed,
+    });
+
+    if (error) {
+      setStatus(`${ui.admin.statuses.saveFailedPrefix} ${error.message}`);
+      setSaving(false);
+      return;
+    }
+
+    const mergedContent = mergeWithDefaults(defaultContent, parsed);
+    setContent(mergedContent);
+    setJsonDraft(JSON.stringify(mergedContent, null, 2));
+    setSaving(false);
+    setStatus(ui.admin.statuses.savedSuccess);
+  };
+
+  const resetDraftToCurrent = () => {
+    setJsonDraft(JSON.stringify(content, null, 2));
+    setStatus(ui.admin.statuses.draftReset);
+  };
+
+  const parsedDraft = useMemo(() => {
+    try {
+      return JSON.parse(jsonDraft);
+    } catch {
+      return null;
+    }
+  }, [jsonDraft]);
+
+  const editableTextFields = useMemo(
+    () => (parsedDraft ? collectTextFields(parsedDraft) : []),
+    [parsedDraft],
+  );
+
+  const handleTextFieldChange = (path, value) => {
+    if (!parsedDraft) return;
+
+    const nextDraft = deepClone(parsedDraft);
+    setValueAtPath(nextDraft, path, value);
+    setJsonDraft(JSON.stringify(nextDraft, null, 2));
+  };
+
+  const navBrandParts = content.brand.name.split(' ');
+  const navBrandPrimary = navBrandParts[0];
+  const navBrandSecondary = navBrandParts.slice(1).join(' ') || 'ltd';
+  const adminButtonLabel = session ? (isAdmin ? ui.admin.buttonLabels.panel : ui.admin.buttonLabels.access) : ui.admin.buttonLabels.login;
 
   return (
     <div>
-      {/* ── NAV ── */}
+      <button className="admin-fab" onClick={() => setAdminOpen(true)}>
+        {adminButtonLabel}
+      </button>
+
       <nav className="nav">
         <a href="#hero" className="nav-logo" onClick={closeMenu}>
-          <span className="nav-logo-icon">⚡</span>
-          <span className="nav-logo-text">Gemini <span>Electrical</span></span>
+          <img src="/k2.webp" alt={content.brand.logoAlt} style={{width: 36, height: 36, objectFit: 'contain', borderRadius: 6}} />
+          <span className="nav-logo-text">{navBrandPrimary} <span>{navBrandSecondary}</span></span>
         </a>
 
-        {/* Desktop links */}
         <div className="nav-links">
-          {navLinks.map(l => (
-            <a key={l.href} href={l.href}>{l.label}</a>
+          {content.navLinks.map(link => (
+            <a key={link.href} href={link.href}>{link.label}</a>
           ))}
-          <a href="#contact" className="nav-cta">Get a Quote</a>
+          <a href="#contact" className="nav-cta">{content.navigation.cta}</a>
         </div>
 
-        {/* Hamburger button */}
         <button
           className={`hamburger${menuOpen ? ' open' : ''}`}
           onClick={() => setMenuOpen(o => !o)}
-          aria-label="Toggle menu"
+          aria-label={ui.common.toggleMenuAriaLabel}
         >
           <span /><span /><span />
         </button>
       </nav>
 
-      {/* ── MOBILE MENU OVERLAY ── */}
       <div className={`mobile-menu${menuOpen ? ' active' : ''}`}>
-        <button className="mobile-menu-close" onClick={closeMenu} aria-label="Close menu">✕</button>
+        <button className="mobile-menu-close" onClick={closeMenu} aria-label={ui.common.closeMenuAriaLabel}>✕</button>
         <div className="mobile-menu-logo">
-          <span style={{fontSize: '2rem', filter: 'drop-shadow(0 0 10px #fbb040)'}}>⚡</span>
-          <span style={{color: '#fff', fontWeight: 900, fontSize: '1.3rem'}}>Gemini <span style={{color: '#fbb040'}}>Electrical</span></span>
+          <img src="/k2.webp" alt={content.brand.logoAlt} style={{width: 52, height: 52, objectFit: 'contain', borderRadius: 8}} />
+          <span style={{color: '#fff', fontWeight: 900, fontSize: '1.3rem'}}>{navBrandPrimary} <span style={{color: '#2f5d43'}}>{navBrandSecondary}</span></span>
         </div>
         <nav className="mobile-menu-links">
-          {navLinks.map(l => (
-            <a key={l.href} href={l.href} onClick={closeMenu}>{l.label}</a>
+          {content.navLinks.map(link => (
+            <a key={link.href} href={link.href} onClick={closeMenu}>{link.label}</a>
           ))}
         </nav>
         <div className="mobile-menu-services">
-          <p className="mobile-menu-services-title">Our Services</p>
-          {services.map(s => (
-            <a key={s.title} href="#services" className="mobile-menu-service-item" onClick={closeMenu}>
-              <span>{s.icon}</span>{s.title}
+          <p className="mobile-menu-services-title">{content.navigation.servicesTitle}</p>
+          {content.services.map(service => (
+            <a key={service.title} href="#services" className="mobile-menu-service-item" onClick={closeMenu}>
+              <span>{service.icon}</span>{service.title}
             </a>
           ))}
         </div>
-        <a href="#contact" className="btn-primary mobile-menu-cta" onClick={closeMenu}>Request a Free Quote</a>
+        <a href="#contact" className="btn-primary mobile-menu-cta" onClick={closeMenu}>{content.navigation.mobileCta}</a>
         <div className="mobile-menu-contact">
-          <a href="tel:+64273425539">📞 027 342 5539</a>
-          <a href="mailto:mail@geminielectrical.co.nz">✉ mail@geminielectrical.co.nz</a>
+          <a href={`tel:${content.contact.phone.replace(/\s+/g, '')}`}>📞 {content.contact.phone}</a>
+          <a href={`mailto:${content.contact.email}`}>✉ {content.contact.email}</a>
         </div>
       </div>
       {menuOpen && <div className="mobile-menu-backdrop" onClick={closeMenu} />}
 
-      {/* ── HERO ── */}
       <section className="hero" id="hero">
         <div style={{position: 'relative', zIndex: 1, maxWidth: 760, margin: '0 auto'}}>
-          <div className="hero-badge">Auckland's Trusted Electricians</div>
+          <div className="hero-badge">{content.hero.badge}</div>
           <h1 className="hero-title">
-            Quality Electrical Work,<br /><span>Every Time.</span>
+            {content.hero.titleLine1}<br /><span>{content.hero.titleLine2}</span>
           </h1>
           <p className="hero-sub">
-            Registered, reliable, and local. Serving Auckland for all residential and commercial electrical needs — from rewires to emergency callouts.
+            {content.hero.subtitle}
           </p>
           <div className="hero-buttons">
-            <a href="#contact" className="btn-primary">Request a Free Quote</a>
-            <a href="#services" className="btn-secondary">View Our Services</a>
+            <a href="#contact" className="btn-primary">{content.hero.primaryCta}</a>
+            <a href="#services" className="btn-secondary">{content.hero.secondaryCta}</a>
           </div>
         </div>
       </section>
 
-      {/* ── STATS BAR ── */}
       <div className="stats-bar">
-        <div className="stat-item">
-          <div className="stat-number">5+</div>
-          <div className="stat-label">Years Experience</div>
-        </div>
-        <div className="stat-item">
-          <div className="stat-number">100+</div>
-          <div className="stat-label">Projects Completed</div>
-        </div>
-        <div className="stat-item">
-          <div className="stat-number">100%</div>
-          <div className="stat-label">Registered Tradesmen</div>
-        </div>
-        <div className="stat-item">
-          <div className="stat-number">24/7</div>
-          <div className="stat-label">Emergency Response</div>
-        </div>
+        {content.stats.map(stat => (
+          <div className="stat-item" key={stat.label}>
+            <div className="stat-number">{stat.number}</div>
+            <div className="stat-label">{stat.label}</div>
+          </div>
+        ))}
       </div>
 
-      {/* ── ABOUT ── */}
       <section className="section" id="about">
         <div className="section-inner">
-          <span className="section-tag">Who We Are</span>
-          <h2 className="section-title">Auckland's Local <span>Electrical Experts</span></h2>
+          <span className="section-tag">{content.about.tag}</span>
+          <h2 className="section-title">{content.about.title.split(' ')[0]} <span>{content.about.title.split(' ').slice(1).join(' ')}</span></h2>
           <p className="section-desc">
-            Gemini Electricals is a locally owned and operated business delivering top-tier electrical solutions throughout Auckland.
+            {content.about.intro}
           </p>
           <div className="about-grid">
-            <div className="about-visual">⚡</div>
+            <div className="about-visual">🛠️</div>
             <div>
-              <p style={{color: '#2d4f63', lineHeight: 1.75, fontSize: '1.02rem'}}>
-                Our registered electrician specialises in both residential and commercial projects, prioritising safety, quality, and customer satisfaction on every job. Whether it's a small repair or a full commercial fitout, we bring the same commitment to excellence.
+              <p style={{color: '#c1c8c2', lineHeight: 1.75, fontSize: '1.02rem'}}>
+                {content.about.body}
               </p>
               <ul className="about-checkmarks">
-                <li><span className="check-icon">✓</span>Fully registered and licensed electricians</li>
-                <li><span className="check-icon">✓</span>Competitive, transparent pricing</li>
-                <li><span className="check-icon">✓</span>On time, every time — we respect your schedule</li>
-                <li><span className="check-icon">✓</span>All work backed by a workmanship guarantee</li>
-                <li><span className="check-icon">✓</span>Servicing all of Auckland and surrounding areas</li>
+                {content.about.bullets.map(item => (
+                  <li key={item}><span className="check-icon">✓</span>{item}</li>
+                ))}
               </ul>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── SERVICES ── */}
       <section className="section services-section" id="services">
         <div className="section-inner">
-          <span className="section-tag">What We Do</span>
-          <h2 className="section-title">Our <span>Services</span></h2>
+          <span className="section-tag">{content.servicesSection.tag}</span>
+          <h2 className="section-title">{content.servicesSection.title.split(' ')[0]} <span>{content.servicesSection.title.split(' ').slice(1).join(' ')}</span></h2>
           <p className="section-desc">
-            From routine maintenance to major installations, we cover all aspects of residential and commercial electrical work.
+            {content.servicesSection.description}
           </p>
           <div className="services-grid">
-            {services.map(s => (
-              <div className="service-card" key={s.title}>
-                <span className="service-icon">{s.icon}</span>
-                <h4>{s.title}</h4>
-                <p>{s.desc}</p>
+            {content.services.map(service => (
+              <div className="service-card" key={service.title}>
+                <span className="service-icon">{service.icon}</span>
+                <h4>{service.title}</h4>
+                <p>{service.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── WHY US ── */}
       <section className="section" id="why-us">
         <div className="section-inner" style={{textAlign: 'center'}}>
-          <span className="section-tag">Why Choose Us</span>
-          <h2 className="section-title" style={{margin: '0 auto 12px'}}>The Gemini <span>Difference</span></h2>
+          <span className="section-tag">{content.why.tag}</span>
+          <h2 className="section-title" style={{margin: '0 auto 12px'}}>{content.why.title.split(' ')[0]} <span>{content.why.title.split(' ').slice(1).join(' ')}</span></h2>
           <p className="section-desc" style={{margin: '0 auto'}}>
-            We're not just electricians — we're your long-term electrical partner.
+            {content.why.description}
           </p>
           <div className="why-grid">
-            <div className="why-card">
-              <div className="why-icon">🏆</div>
-              <h4>Licensed &amp; Registered</h4>
-              <p>All our work is carried out by fully licensed electricians, ensuring every job meets New Zealand safety standards.</p>
-            </div>
-            <div className="why-card">
-              <div className="why-icon">⚙️</div>
-              <h4>Quality Workmanship</h4>
-              <p>We take pride in clean, tidy, and reliable electrical work — done right the first time, every time.</p>
-            </div>
-            <div className="why-card">
-              <div className="why-icon">📞</div>
-              <h4>Always Available</h4>
-              <p>Electrical emergencies don't keep business hours. Our team is on call 24/7 for urgent situations.</p>
-            </div>
+            {content.why.cards.map(card => (
+              <div className="why-card" key={card.title}>
+                <div className="why-icon">{card.icon}</div>
+                <h4>{card.title}</h4>
+                <p>{card.desc}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ── CONTACT ── */}
       <section className="section contact-section" id="contact">
         <div className="section-inner">
-          <span className="section-tag">Get In Touch</span>
-          <h2 className="section-title">Request a <span>Free Quote</span></h2>
+          <span className="section-tag">{content.contact.tag}</span>
+          <h2 className="section-title">{content.contact.title.split(' ')[0]} <span>{content.contact.title.split(' ').slice(1).join(' ')}</span></h2>
           <p className="section-desc">
-            Ready to get started? Reach out today — we'll get back to you promptly.
+            {content.contact.description}
           </p>
           <div className="contact-grid">
             <div>
               <div className="contact-item">
                 <div className="contact-icon-wrap">📧</div>
                 <div>
-                  <div className="contact-item-title">Email</div>
+                  <div className="contact-item-title">{content.contact.emailLabel}</div>
                   <div className="contact-item-value">
-                    <a href="mailto:mail@geminielectrical.co.nz">mail@geminielectrical.co.nz</a>
+                    <a href={`mailto:${content.contact.email}`}>{content.contact.email}</a>
                   </div>
                 </div>
               </div>
               <div className="contact-item">
                 <div className="contact-icon-wrap">📞</div>
                 <div>
-                  <div className="contact-item-title">Phone</div>
+                  <div className="contact-item-title">{content.contact.phoneLabel}</div>
                   <div className="contact-item-value">
-                    <a href="tel:+64273425539">027 342 5539</a>
+                    <a href={`tel:${content.contact.phone.replace(/\s+/g, '')}`}>{content.contact.phone}</a>
                   </div>
                 </div>
               </div>
               <div className="contact-item">
                 <div className="contact-icon-wrap">📍</div>
                 <div>
-                  <div className="contact-item-title">Location</div>
-                  <div className="contact-item-value">Auckland, New Zealand</div>
+                  <div className="contact-item-title">{content.contact.locationLabel}</div>
+                  <div className="contact-item-value">{content.contact.location}</div>
                 </div>
               </div>
               <div className="contact-item">
                 <div className="contact-icon-wrap">🕐</div>
                 <div>
-                  <div className="contact-item-title">Hours</div>
-                  <div className="contact-item-value">Mon–Fri 7am–6pm &amp; 24/7 Emergencies</div>
+                  <div className="contact-item-title">{content.contact.hoursLabel}</div>
+                  <div className="contact-item-value">{content.contact.hours}</div>
                 </div>
               </div>
             </div>
@@ -278,7 +499,7 @@ function App() {
               <input
                 type="text"
                 name="name"
-                placeholder="Your Name"
+                placeholder={ui.contactForm.namePlaceholder}
                 value={form.name}
                 onChange={handleChange}
                 required
@@ -286,36 +507,157 @@ function App() {
               <input
                 type="email"
                 name="email"
-                placeholder="Your Email"
+                placeholder={ui.contactForm.emailPlaceholder}
                 value={form.email}
                 onChange={handleChange}
                 required
               />
               <textarea
                 name="message"
-                placeholder="Describe your job or question..."
+                placeholder={ui.contactForm.messagePlaceholder}
                 value={form.message}
                 onChange={handleChange}
                 required
               />
-              <button type="submit" className="btn-primary">Send Message →</button>
+              <button type="submit" className="btn-primary">{content.contact.submitLabel}</button>
             </form>
           </div>
         </div>
       </section>
 
-      {/* ── FOOTER ── */}
       <footer className="footer">
         <div className="footer-top">
-          <a href="#about">About</a>
-          <a href="#services">Services</a>
-          <a href="#why-us">Why Us</a>
-          <a href="#contact">Contact</a>
-          <a href="tel:+64273425539">027 342 5539</a>
+          {content.footer.links.map(link => (
+            <a key={link.href} href={link.href}>{link.label}</a>
+          ))}
+          <a href={`tel:${content.footer.phone.replace(/\s+/g, '')}`}>{content.footer.phone}</a>
         </div>
         <div className="footer-divider" />
-        <div>&copy; {new Date().getFullYear()} Gemini Electricals. All Rights Reserved.</div>
+        <div>&copy; {new Date().getFullYear()} {content.brand.name}. {ui.common.footerRightsText}</div>
       </footer>
+
+      {adminOpen && (
+        <div className="admin-panel-overlay" onClick={() => setAdminOpen(false)}>
+          <div className="admin-panel" onClick={e => e.stopPropagation()}>
+            <div className="admin-panel-header">
+              <div>
+                <h3>{ui.admin.panelTitle}</h3>
+                <p>{ui.admin.panelDescription}</p>
+              </div>
+              <button className="mobile-menu-close" onClick={() => setAdminOpen(false)} aria-label={ui.common.closeAdminPanelAriaLabel}>✕</button>
+            </div>
+
+            {!supabase && (
+              <div className="admin-note">
+                {ui.admin.supabaseMissingNote}
+              </div>
+            )}
+
+            {status && <div className="admin-status">{status}</div>}
+            {loadingContent && <div className="admin-status">{ui.admin.loadingContentLabel}</div>}
+
+            {!session ? (
+              <form className="admin-form" onSubmit={handleLogin}>
+                <label>
+                  {ui.admin.auth.emailLabel}
+                  <input
+                    type="email"
+                    value={authEmail}
+                    onChange={e => setAuthEmail(e.target.value)}
+                    placeholder={ui.admin.auth.emailPlaceholder}
+                    required
+                  />
+                </label>
+                <label>
+                  {ui.admin.auth.passwordLabel}
+                  <input
+                    type="password"
+                    value={authPassword}
+                    onChange={e => setAuthPassword(e.target.value)}
+                    placeholder={ui.admin.auth.passwordPlaceholder}
+                    required
+                  />
+                </label>
+                <div className="admin-actions">
+                  <button type="submit" className="btn-primary">{ui.admin.auth.signInButton}</button>
+                </div>
+              </form>
+            ) : !isAdmin ? (
+              <div className="admin-note">
+                {ui.admin.notLinkedNote}
+              </div>
+            ) : (
+              <div className="admin-editor">
+                <div className="admin-editor-toggle">
+                  <button
+                    type="button"
+                    className={`btn-secondary${editorView === 'form' ? ' active' : ''}`}
+                    onClick={() => setEditorView('form')}
+                  >
+                    Form Editor
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-secondary${editorView === 'json' ? ' active' : ''}`}
+                    onClick={() => setEditorView('json')}
+                  >
+                    JSON Editor
+                  </button>
+                </div>
+
+                {editorView === 'form' ? (
+                  parsedDraft ? (
+                    <div className="admin-form-grid">
+                      {editableTextFields.map(field => {
+                        const fieldKey = field.path.join('.');
+                        const isLongText = field.value.length > 90 || field.value.includes('\n');
+
+                        return (
+                          <label key={fieldKey} className="admin-form-field">
+                            <span>{field.label}</span>
+                            {isLongText ? (
+                              <textarea
+                                value={field.value}
+                                onChange={event => handleTextFieldChange(field.path, event.target.value)}
+                              />
+                            ) : (
+                              <input
+                                type="text"
+                                value={field.value}
+                                onChange={event => handleTextFieldChange(field.path, event.target.value)}
+                              />
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="admin-note">
+                      Form editor is unavailable while JSON is invalid. Switch to JSON Editor, fix syntax, then return to Form Editor.
+                    </div>
+                  )
+                ) : (
+                  <textarea
+                    className="admin-textarea"
+                    value={jsonDraft}
+                    onChange={e => setJsonDraft(e.target.value)}
+                    spellCheck="false"
+                  />
+                )}
+
+                <div className="admin-actions">
+                  <button type="button" className="btn-secondary" onClick={resetDraftToCurrent}>{ui.admin.actions.resetDraft}</button>
+                  <button type="button" className="btn-secondary" onClick={loadContentFromDatabase}>{ui.admin.actions.reloadFromDb}</button>
+                  <button type="button" className="btn-primary" onClick={handleSaveContent} disabled={saving}>
+                    {saving ? ui.admin.actions.saving : ui.admin.actions.saveChanges}
+                  </button>
+                  <button type="button" className="btn-secondary" onClick={handleLogout}>{ui.admin.actions.signOut}</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
