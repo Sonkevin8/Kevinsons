@@ -1,7 +1,7 @@
 const RESEND_API_URL = 'https://api.resend.com/emails';
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-const RATE_LIMIT_MAX_REQUESTS = 5;
-const MIN_FORM_FILL_MS = 2500;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+const MIN_FORM_FILL_MS = 500;
 
 const sanitize = value => String(value || '').trim();
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
