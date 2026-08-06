@@ -118,12 +118,24 @@ module.exports = async (req, res) => {
       }),
     });
 
-    if (!response.ok) {
-      const details = await response.text();
-      return json(res, 502, { error: `Email provider error: ${details}` });
+    const rawBody = await response.text();
+    let parsedBody = null;
+
+    try {
+      parsedBody = rawBody ? JSON.parse(rawBody) : null;
+    } catch {
+      parsedBody = null;
     }
 
-    return json(res, 200, { ok: true });
+    if (!response.ok) {
+      return json(res, 502, { error: `Email provider error: ${rawBody || response.statusText}` });
+    }
+
+    if (parsedBody?.id) {
+      console.log(`Resend accepted message id: ${parsedBody.id}`);
+    }
+
+    return json(res, 200, { ok: true, provider: 'resend', id: parsedBody?.id || null });
   } catch (error) {
     return json(res, 500, { error: error.message || 'Unable to send email.' });
   }
