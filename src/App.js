@@ -80,7 +80,8 @@ const setValueAtPath = (target, path, value) => {
 
 function App() {
   const [content, setContent] = useState(() => deepClone(defaultContent));
-  const [form, setForm] = useState({ name: '', email: '', message: '' });
+  const [form, setForm] = useState({ name: '', email: '', message: '', company: '' });
+  const [formStartedAt, setFormStartedAt] = useState(() => Date.now());
   const [menuOpen, setMenuOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [session, setSession] = useState(null);
@@ -92,17 +93,54 @@ function App() {
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const [loadingContent, setLoadingContent] = useState(false);
+  const [submittingQuote, setSubmittingQuote] = useState(false);
+  const [quoteStatus, setQuoteStatus] = useState({ type: '', message: '' });
 
   const closeMenu = () => setMenuOpen(false);
   const ui = content.ui || defaultContent.ui;
 
   const handleChange = e => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const handleSubmit = e => {
+  const handleSubmit = async e => {
     e.preventDefault();
-    const subject = `${ui.common.quoteRequestSubjectPrefix} ${encodeURIComponent(form.name)}`;
-    const body = encodeURIComponent(`${form.message}\n\n${ui.common.mailReplyToPrefix} ${form.email}`);
-    window.location.href = `mailto:${content.contact.email}?subject=${subject}&body=${body}`;
+
+    setSubmittingQuote(true);
+    setQuoteStatus({ type: '', message: '' });
+
+    try {
+      const response = await fetch('/api/send-quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name,
+          email: form.email,
+          message: form.message,
+          company: form.company,
+          formStartedAt,
+          toEmail: content.contact.email,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.error || 'Unable to send your quote request right now.');
+      }
+
+      setQuoteStatus({
+        type: 'success',
+        message: 'Thanks, your quote request has been sent. We will contact you shortly.',
+      });
+      setForm({ name: '', email: '', message: '', company: '' });
+      setFormStartedAt(Date.now());
+    } catch (error) {
+      setQuoteStatus({
+        type: 'error',
+        message: error.message || 'Unable to send your quote request right now.',
+      });
+    } finally {
+      setSubmittingQuote(false);
+    }
   };
 
   const loadContentFromDatabase = useCallback(async () => {
@@ -400,7 +438,9 @@ function App() {
             {content.about.intro}
           </p>
           <div className="about-grid">
-            <div className="about-visual">🛠️</div>
+            <div className="about-visual">
+              <img src="/logo512.png" alt={content.brand.logoAlt} className="about-logo-image" />
+            </div>
             <div>
               <p style={{color: '#c1c8c2', lineHeight: 1.75, fontSize: '1.02rem'}}>
                 {content.about.body}
@@ -496,6 +536,18 @@ function App() {
               </div>
             </div>
             <form className="contact-form" onSubmit={handleSubmit}>
+              <div className="form-trap" aria-hidden="true">
+                <label htmlFor="company">Do not fill this field</label>
+                <input
+                  type="text"
+                  id="company"
+                  name="company"
+                  tabIndex="-1"
+                  autoComplete="off"
+                  value={form.company}
+                  onChange={handleChange}
+                />
+              </div>
               <input
                 type="text"
                 name="name"
@@ -519,7 +571,14 @@ function App() {
                 onChange={handleChange}
                 required
               />
-              <button type="submit" className="btn-primary">{content.contact.submitLabel}</button>
+              <button type="submit" className="btn-primary" disabled={submittingQuote}>
+                {submittingQuote ? 'Sending request...' : content.contact.submitLabel}
+              </button>
+              {quoteStatus.message && (
+                <p className={`quote-status ${quoteStatus.type === 'success' ? 'success' : 'error'}`}>
+                  {quoteStatus.message}
+                </p>
+              )}
             </form>
           </div>
         </div>
