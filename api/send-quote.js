@@ -61,13 +61,13 @@ module.exports = async (req, res) => {
     return json(res, 500, { error: 'Email service is not configured yet.' });
   }
 
-  const { name, email, message, company, formStartedAt, toEmail } = req.body || {};
+  const { name, email, message, company, formStartedAt } = req.body || {};
   const senderName = sanitize(name);
   const senderEmail = sanitize(email);
   const quoteMessage = sanitize(message);
   const honeypotValue = sanitize(company);
   const formStartedAtMs = Number(formStartedAt);
-  const recipientEmail = sanitize(toEmail || fallbackToEmail);
+  const recipientEmail = sanitize(fallbackToEmail);
   const ip = getClientIp(req);
 
   if (honeypotValue) {

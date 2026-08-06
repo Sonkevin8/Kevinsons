@@ -117,7 +117,6 @@ function App() {
           message: form.message,
           company: form.company,
           formStartedAt,
-          toEmail: content.contact.email,
         }),
       });
 
