@@ -124,7 +124,7 @@ const defaultContent = {
     phoneLabel: 'Call Out',
     locationLabel: 'Location',
     hoursLabel: 'Availability',
-    email: 'mail@kevinsonsltd.co.nz',
+    email: 'mail@kevinsons.nz',
     phone: '027 342 5539',
     location: 'Auckland, New Zealand',
     hours: 'Mon–Fri 7am–6pm & 24/7 Emergencies',

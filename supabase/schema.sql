@@ -114,6 +114,6 @@ using (kevinsons.is_admin_user());
 insert into kevinsons.admin_users (user_id, email)
 select id, email
 from auth.users
-where email = 'admin@kevinsonsltd.co.nz'
+where email = 'admin@kevinsons.nz'
 on conflict (user_id) do update
 set email = excluded.email;

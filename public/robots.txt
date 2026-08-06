@@ -2,4 +2,4 @@
 User-agent: *
 Disallow:
 
-Sitemap: https://kevinsonsltd.co.nz/sitemap.xml
+Sitemap: https://kevinsons.nz/sitemap.xml

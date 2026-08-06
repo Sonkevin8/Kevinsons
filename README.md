@@ -23,7 +23,7 @@ REACT_APP_SUPABASE_URL=your-supabase-url
 REACT_APP_SUPABASE_ANON_KEY=your-supabase-anon-key
 RESEND_API_KEY=your-resend-api-key
 QUOTE_FROM_EMAIL=Kevinsons <onboarding@resend.dev>
-QUOTE_TO_EMAIL=mail@kevinsonsltd.co.nz
+QUOTE_TO_EMAIL=mail@kevinsons.nz
 ```
 
 `QUOTE_FROM_EMAIL` must be a verified sender/domain in Resend before production use.

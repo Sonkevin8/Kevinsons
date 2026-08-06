@@ -70,7 +70,7 @@ const svg = `
   </text>
   <text x="340" y="502"
     font-family="Arial, sans-serif" font-size="24" fill="#9bbdd1">
-    &#x2709;  mail@kevinsonsltd.co.nz
+    &#x2709;  mail@kevinsons.nz
   </text>
 
   <!-- Badge pill: Auckland -->
