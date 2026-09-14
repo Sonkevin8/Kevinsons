@@ -78,8 +78,72 @@ const setValueAtPath = (target, path, value) => {
   cursor[path[path.length - 1]] = value;
 };
 
+const getSectionFromHash = hash => {
+  const section = hash.replace('#', '');
+
+  if (section === 'building' || ['about', 'services', 'why-us', 'contact'].includes(section)) {
+    return 'building';
+  }
+
+  if (section === 'software-tech') return 'software-tech';
+  if (section === 'healthy-home-tech') return 'healthy-home-tech';
+  return 'home';
+};
+
+const SectorLanding = ({ brandName, sectors }) => (
+  <main className="sector-landing">
+    <div className="sector-landing-mark">{brandName}</div>
+    <div className="sector-landing-content">
+      <p className="sector-eyebrow">{sectors.landing.eyebrow}</p>
+      <h1>{sectors.landing.title}</h1>
+      <p className="sector-intro">{sectors.landing.intro}</p>
+      <div className="sector-grid">
+        <a className="sector-card sector-card-building" href="#building">
+          <span className="sector-card-number">{sectors.building.number}</span>
+          <span className="sector-card-icon">{sectors.building.icon}</span>
+          <h2>{sectors.building.title}</h2>
+          <p>{sectors.building.description}</p>
+          <span className="sector-card-link">{sectors.building.linkLabel} <span aria-hidden="true">-&gt;</span></span>
+        </a>
+        <a className="sector-card sector-card-software" href="#software-tech">
+          <span className="sector-card-number">{sectors.software.number}</span>
+          <span className="sector-card-icon">{sectors.software.icon}</span>
+          <h2>{sectors.software.title}</h2>
+          <p>{sectors.software.description}</p>
+          <span className="sector-card-link">{sectors.software.linkLabel} <span aria-hidden="true">-&gt;</span></span>
+        </a>
+        <a className="sector-card sector-card-home" href="#healthy-home-tech">
+          <span className="sector-card-number">{sectors.healthyHome.number}</span>
+          <span className="sector-card-icon">{sectors.healthyHome.icon}</span>
+          <h2>{sectors.healthyHome.title}</h2>
+          <p>{sectors.healthyHome.description}</p>
+          <span className="sector-card-link">{sectors.healthyHome.linkLabel} <span aria-hidden="true">-&gt;</span></span>
+        </a>
+      </div>
+    </div>
+    <p className="sector-landing-footer">{sectors.landing.footerLocation} <span>/</span> {sectors.landing.footerCompany}</p>
+  </main>
+);
+
+const SectorPlaceholder = ({ brandName, sector, accentClass }) => (
+  <main className={`sector-placeholder ${accentClass}`}>
+    <nav className="sector-placeholder-nav">
+      <a href="#home" className="sector-placeholder-brand">{brandName}</a>
+      <a href="#home" className="sector-back-link">{sector.shared.allSectorsLabel} <span aria-hidden="true">-&gt;</span></a>
+    </nav>
+    <div className="sector-placeholder-content">
+      <p className="sector-eyebrow">{sector.eyebrow}</p>
+      <h1>{sector.pageTitle}</h1>
+      <p>{sector.pageDescription}</p>
+      <div className="sector-coming-soon">{sector.shared.comingSoonLabel}</div>
+      <a className="btn-primary" href="#home">{sector.shared.returnLabel}</a>
+    </div>
+  </main>
+);
+
 function App() {
   const [content, setContent] = useState(() => deepClone(defaultContent));
+  const [activeSection, setActiveSection] = useState(() => getSectionFromHash(window.location.hash));
   const [form, setForm] = useState({ name: '', email: '', message: '', company: '' });
   const [formStartedAt, setFormStartedAt] = useState(() => Date.now());
   const [menuOpen, setMenuOpen] = useState(false);
@@ -98,6 +162,12 @@ function App() {
 
   const closeMenu = () => setMenuOpen(false);
   const ui = content.ui || defaultContent.ui;
+
+  useEffect(() => {
+    const handleHashChange = () => setActiveSection(getSectionFromHash(window.location.hash));
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   const handleChange = e => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -349,6 +419,30 @@ function App() {
   const navBrandSecondary = navBrandParts.slice(1).join(' ') || 'ltd';
   const adminButtonLabel = session ? (isAdmin ? ui.admin.buttonLabels.panel : ui.admin.buttonLabels.access) : ui.admin.buttonLabels.login;
 
+  if (activeSection === 'home') {
+    return <SectorLanding brandName={content.brand.name} sectors={content.sectors} />;
+  }
+
+  if (activeSection === 'software-tech') {
+    return (
+      <SectorPlaceholder
+        brandName={content.brand.name}
+        sector={{ ...content.sectors.software, shared: content.sectors.shared }}
+        accentClass="sector-placeholder-software"
+      />
+    );
+  }
+
+  if (activeSection === 'healthy-home-tech') {
+    return (
+      <SectorPlaceholder
+        brandName={content.brand.name}
+        sector={{ ...content.sectors.healthyHome, shared: content.sectors.shared }}
+        accentClass="sector-placeholder-home"
+      />
+    );
+  }
+
   return (
     <div>
       <button className="admin-fab" onClick={() => setAdminOpen(true)}>
@@ -356,8 +450,8 @@ function App() {
       </button>
 
       <nav className="nav">
-        <a href="#hero" className="nav-logo" onClick={closeMenu}>
-          <img src="/k2.webp" alt={content.brand.logoAlt} style={{width: 36, height: 36, objectFit: 'contain', borderRadius: 6}} />
+        <a href="#home" className="nav-logo" onClick={closeMenu}>
+          <img src="/logo512.png" alt={content.brand.logoAlt} className="brand-logo" style={{width: 36, height: 36, objectFit: 'contain', borderRadius: 6}} />
           <span className="nav-logo-text">{navBrandPrimary} <span>{navBrandSecondary}</span></span>
         </a>
 
@@ -380,7 +474,7 @@ function App() {
       <div className={`mobile-menu${menuOpen ? ' active' : ''}`}>
         <button className="mobile-menu-close" onClick={closeMenu} aria-label={ui.common.closeMenuAriaLabel}>✕</button>
         <div className="mobile-menu-logo">
-          <img src="/k2.webp" alt={content.brand.logoAlt} style={{width: 52, height: 52, objectFit: 'contain', borderRadius: 8}} />
+          <img src="/logo512.png" alt={content.brand.logoAlt} className="brand-logo" style={{width: 52, height: 52, objectFit: 'contain', borderRadius: 8}} />
           <span style={{color: '#fff', fontWeight: 900, fontSize: '1.3rem'}}>{navBrandPrimary} <span style={{color: '#2f5d43'}}>{navBrandSecondary}</span></span>
         </div>
         <nav className="mobile-menu-links">
@@ -438,7 +532,7 @@ function App() {
           </p>
           <div className="about-grid">
             <div className="about-visual">
-              <img src="/logo512.png" alt={content.brand.logoAlt} className="about-logo-image" />
+              <img src="/logo512.png" alt={content.brand.logoAlt} className="about-logo-image brand-logo" />
             </div>
             <div>
               <p style={{color: '#c1c8c2', lineHeight: 1.75, fontSize: '1.02rem'}}>

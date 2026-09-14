@@ -66,7 +66,7 @@ const svg = `
   <!-- Contact row -->
   <text x="108" y="502"
     font-family="Arial, sans-serif" font-size="24" fill="#9bbdd1">
-    &#x1F4DE;  027 342 5539
+    &#x1F4DE;  020 449 4958
   </text>
   <text x="340" y="502"
     font-family="Arial, sans-serif" font-size="24" fill="#9bbdd1">

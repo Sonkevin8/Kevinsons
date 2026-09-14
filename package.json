@@ -34,6 +34,9 @@
     ]
   },
   "devDependencies": {
+    "pdfkit": "^0.19.1",
+    "puppeteer-core": "^25.7.0",
+    "qrcode": "^1.5.4",
     "sharp": "^0.35.1"
   }
 }
