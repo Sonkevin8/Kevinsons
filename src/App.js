@@ -128,7 +128,10 @@ const SectorLanding = ({ brandName, sectors }) => (
 const SectorPlaceholder = ({ brandName, sector, accentClass }) => (
   <main className={`sector-placeholder ${accentClass}`}>
     <nav className="sector-placeholder-nav">
-      <a href="#home" className="sector-placeholder-brand">{brandName}</a>
+      <a href="#home" className="nav-logo sector-placeholder-brand">
+        <img src="/logo512.png" alt={`${brandName} logo`} className="brand-logo" style={{width: 36, height: 36, objectFit: 'contain', borderRadius: 6}} />
+        <span className="nav-logo-text">{brandName.split(' ')[0]} <span>{brandName.split(' ').slice(1).join(' ') || 'ltd'}</span></span>
+      </a>
       <a href="#home" className="sector-back-link">{sector.shared.allSectorsLabel} <span aria-hidden="true">-&gt;</span></a>
     </nav>
     <div className="sector-placeholder-content">
