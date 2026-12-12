@@ -88,6 +88,8 @@ const defaultContent = {
       'Lock installation and handyman services',
       'Property upgrades and maintenance across Auckland',
     ],
+    profileLinkLabel: 'View BuildersCrack Company Profile',
+    profileLinkUrl: 'https://builderscrack.co.nz/tradies/4pq0ygpo/kevinsons',
   },
   servicesSection: {
     tag: 'Building & Maintenance Services',

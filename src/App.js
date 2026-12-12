@@ -546,6 +546,17 @@ function App() {
                   <li key={item}><span className="check-icon">✓</span>{item}</li>
                 ))}
               </ul>
+              {content.about.profileLinkUrl && (
+                <a
+                  href={content.about.profileLinkUrl}
+                  className="btn-secondary"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: 'inline-block', marginTop: 12 }}
+                >
+                  {content.about.profileLinkLabel || 'View Company Profile'}
+                </a>
+              )}
             </div>
           </div>
         </div>
