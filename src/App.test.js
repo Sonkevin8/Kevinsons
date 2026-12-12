@@ -16,7 +16,7 @@ test('renders the sector chooser at the root', () => {
 test('keeps the current maintenance page under building', () => {
   window.location.hash = '#building';
   render(<App />);
-  expect(screen.getByRole('heading', { name: /reliable maintenance/i })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /reliable property repairs/i })).toBeInTheDocument();
 });
 
 test('provides starter pages for the new sectors', () => {
