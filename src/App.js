@@ -78,6 +78,12 @@ const setValueAtPath = (target, path, value) => {
   cursor[path[path.length - 1]] = value;
 };
 
+const getHomeSafeProducts = draft => {
+  const healthyHome = draft?.sectors?.healthyHome;
+  if (Array.isArray(healthyHome?.products)) return healthyHome.products;
+  return healthyHome?.product ? [healthyHome.product] : [];
+};
+
 const getSectionFromHash = hash => {
   const section = hash.replace('#', '');
 
@@ -90,7 +96,7 @@ const getSectionFromHash = hash => {
   return 'home';
 };
 
-const SectorLanding = ({ brandName, sectors }) => (
+const SectorLanding = ({ brandName, sectors, onAdminClick, adminButtonLabel }) => (
   <main className="sector-landing">
     <div className="sector-landing-mark">{brandName}</div>
     <div className="sector-landing-content">
@@ -121,7 +127,18 @@ const SectorLanding = ({ brandName, sectors }) => (
         </a>
       </div>
     </div>
-    <p className="sector-landing-footer">{sectors.landing.footerLocation} <span>/</span> {sectors.landing.footerCompany}</p>
+    <p className="sector-landing-footer">
+      <span>{sectors.landing.footerLocation} <span>/</span> {sectors.landing.footerCompany}</span>
+      <button
+        type="button"
+        className="sector-admin-trigger"
+        onClick={onAdminClick}
+        aria-label={adminButtonLabel}
+        title={adminButtonLabel}
+      >
+        Admin
+      </button>
+    </p>
   </main>
 );
 
@@ -144,6 +161,59 @@ const SectorPlaceholder = ({ brandName, sector, accentClass }) => (
   </main>
 );
 
+const HealthyHomePage = ({ brandName, sector }) => {
+  const products = Array.isArray(sector.products) ? sector.products : sector.product ? [sector.product] : [];
+
+  return (
+    <main className="sector-placeholder sector-placeholder-home homesafe-page">
+      <nav className="sector-placeholder-nav">
+        <a href="#home" className="nav-logo sector-placeholder-brand">
+          <img src="/logo512.png" alt={`${brandName} logo`} className="brand-logo" style={{width: 36, height: 36, objectFit: 'contain', borderRadius: 6}} />
+          <span className="nav-logo-text">Kevinsons <span>HomeSafe</span></span>
+        </a>
+        <a href="#home" className="sector-back-link">{sector.shared.allSectorsLabel} <span aria-hidden="true">-&gt;</span></a>
+      </nav>
+      <div className="homesafe-content">
+        <p className="sector-eyebrow">{sector.eyebrow}</p>
+        <h1>{sector.pageTitle}</h1>
+        <p className="homesafe-intro">{sector.pageDescription}</p>
+        {products.length > 0 ? (
+          <div className="homesafe-product-list">
+            {products.map((product, index) => {
+              const productName = product.name || 'Home safety product';
+              const price = Number(product.price) || 0;
+              const currency = product.currency || 'NZD';
+              const formattedPrice = `${currency === 'NZD' ? 'NZ$' : `${currency} `}${price.toFixed(2)}`;
+              const enquirySubject = encodeURIComponent(`Product enquiry: ${productName}`);
+              const enquiryBody = encodeURIComponent(`Hi Kevinsons, I’m interested in the ${productName} listed at ${formattedPrice}. Please let me know about availability and delivery.`);
+
+              return (
+                <article className="homesafe-product" key={product.id || `${productName}-${index}`}>
+                  <div className="homesafe-product-image-wrap">
+                    {product.imageUrl ? <img className="homesafe-product-image" src={product.imageUrl} alt={productName} /> : <div className="homesafe-product-image-placeholder">Kevinsons HomeSafe</div>}
+                  </div>
+                  <div className="homesafe-product-info">
+                    <span className="homesafe-product-kicker">Kevinsons HomeSafe</span>
+                    <h2>{productName}</h2>
+                    <p>{product.description}</p>
+                    <p className="homesafe-product-price">{formattedPrice}</p>
+                    <a className="btn-primary homesafe-enquiry" href={`mailto:mail@kevinsons.nz?subject=${enquirySubject}&body=${enquiryBody}`}>
+                      {product.enquiryLabel || 'Enquire to purchase'}
+                    </a>
+                    {product.safetyNote && <p className="homesafe-safety-note">{product.safetyNote}</p>}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="homesafe-empty">HomeSafe products will be listed here soon.</p>
+        )}
+      </div>
+    </main>
+  );
+};
+
 function App() {
   const [content, setContent] = useState(() => deepClone(defaultContent));
   const [activeSection, setActiveSection] = useState(() => getSectionFromHash(window.location.hash));
@@ -165,6 +235,13 @@ function App() {
 
   const closeMenu = () => setMenuOpen(false);
   const ui = content.ui || defaultContent.ui;
+  const openAdminFromLanding = () => {
+    setActiveSection('building');
+    setAdminOpen(true);
+    if (window.location.hash !== '#building') {
+      window.location.hash = '#building';
+    }
+  };
 
   useEffect(() => {
     const handleHashChange = () => setActiveSection(getSectionFromHash(window.location.hash));
@@ -231,6 +308,22 @@ function App() {
 
     if (data) {
       const mergedContent = mergeWithDefaults(defaultContent, data);
+      const savedHealthyHome = data.sectors?.healthyHome;
+      const savedProducts = Array.isArray(savedHealthyHome?.products)
+        ? savedHealthyHome.products
+        : savedHealthyHome?.product
+          ? [{ ...defaultContent.sectors.healthyHome.products[0], ...savedHealthyHome.product }]
+          : mergedContent.sectors.healthyHome.products;
+
+      if (data.sectors?.healthyHome?.title === 'Healthy Home Tech') {
+        mergedContent.sectors.healthyHome = {
+          ...mergedContent.sectors.healthyHome,
+          ...defaultContent.sectors.healthyHome,
+          products: savedProducts,
+        };
+      }
+      mergedContent.sectors.healthyHome.products = savedProducts;
+      delete mergedContent.sectors.healthyHome.product;
       setContent(mergedContent);
       setJsonDraft(JSON.stringify(mergedContent, null, 2));
       setStatus('');
@@ -405,7 +498,14 @@ function App() {
   }, [jsonDraft]);
 
   const editableTextFields = useMemo(
-    () => (parsedDraft ? collectTextFields(parsedDraft) : []),
+    () => (parsedDraft
+      ? collectTextFields(parsedDraft).filter(field => !(field.path[0] === 'sectors' && field.path[1] === 'healthyHome' && field.path[2] === 'products'))
+      : []),
+    [parsedDraft],
+  );
+
+  const homeSafeProducts = useMemo(
+    () => (parsedDraft ? getHomeSafeProducts(parsedDraft) : []),
     [parsedDraft],
   );
 
@@ -417,13 +517,59 @@ function App() {
     setJsonDraft(JSON.stringify(nextDraft, null, 2));
   };
 
+  const updateHomeSafeProducts = products => {
+    if (!parsedDraft?.sectors?.healthyHome) return;
+
+    const nextDraft = deepClone(parsedDraft);
+    nextDraft.sectors.healthyHome.products = products;
+    delete nextDraft.sectors.healthyHome.product;
+    setJsonDraft(JSON.stringify(nextDraft, null, 2));
+  };
+
+  const handleHomeSafeProductChange = (productIndex, fieldName, value) => {
+    const updatedProducts = homeSafeProducts.map((product, index) => (
+      index === productIndex
+        ? { ...product, [fieldName]: fieldName === 'price' && value !== '' ? Number(value) : value }
+        : product
+    ));
+    updateHomeSafeProducts(updatedProducts);
+  };
+
+  const addHomeSafeProduct = () => {
+    updateHomeSafeProducts([
+      ...homeSafeProducts,
+      {
+        id: `homesafe-${Date.now()}`,
+        name: 'New HomeSafe product',
+        description: '',
+        price: 0,
+        currency: 'NZD',
+        imageUrl: '',
+        sourceUrl: '',
+        safetyNote: '',
+        enquiryLabel: 'Enquire to purchase',
+      },
+    ]);
+  };
+
+  const removeHomeSafeProduct = productIndex => {
+    updateHomeSafeProducts(homeSafeProducts.filter((_, index) => index !== productIndex));
+  };
+
   const navBrandParts = content.brand.name.split(' ');
   const navBrandPrimary = navBrandParts[0];
   const navBrandSecondary = navBrandParts.slice(1).join(' ') || 'ltd';
   const adminButtonLabel = session ? (isAdmin ? ui.admin.buttonLabels.panel : ui.admin.buttonLabels.access) : ui.admin.buttonLabels.login;
 
   if (activeSection === 'home') {
-    return <SectorLanding brandName={content.brand.name} sectors={content.sectors} />;
+    return (
+      <SectorLanding
+        brandName={content.brand.name}
+        sectors={content.sectors}
+        onAdminClick={openAdminFromLanding}
+        adminButtonLabel={adminButtonLabel}
+      />
+    );
   }
 
   if (activeSection === 'software-tech') {
@@ -438,10 +584,9 @@ function App() {
 
   if (activeSection === 'healthy-home-tech') {
     return (
-      <SectorPlaceholder
+      <HealthyHomePage
         brandName={content.brand.name}
         sector={{ ...content.sectors.healthyHome, shared: content.sectors.shared }}
-        accentClass="sector-placeholder-home"
       />
     );
   }
@@ -773,30 +918,84 @@ function App() {
 
                 {editorView === 'form' ? (
                   parsedDraft ? (
-                    <div className="admin-form-grid">
-                      {editableTextFields.map(field => {
-                        const fieldKey = field.path.join('.');
-                        const isLongText = field.value.length > 90 || field.value.includes('\n');
+                    <>
+                      <section className="admin-homesafe-manager" aria-labelledby="admin-homesafe-title">
+                        <div className="admin-homesafe-header">
+                          <div>
+                            <h4 id="admin-homesafe-title">Kevinsons HomeSafe Products</h4>
+                            <p>Add products or update their details. Changes are saved when you select Save Changes.</p>
+                          </div>
+                          <button type="button" className="btn-primary" onClick={addHomeSafeProduct}>Add Product</button>
+                        </div>
+                        {homeSafeProducts.length === 0 && <p className="admin-homesafe-empty">No products yet. Use Add Product to create the first listing.</p>}
+                        <div className="admin-homesafe-product-list">
+                          {homeSafeProducts.map((product, productIndex) => (
+                            <article className="admin-homesafe-product" key={product.id || `${product.name || 'product'}-${productIndex}`}>
+                              <div className="admin-homesafe-product-header">
+                                <h5>{product.name || `Product ${productIndex + 1}`}</h5>
+                                <button type="button" className="admin-remove-product" onClick={() => removeHomeSafeProduct(productIndex)}>
+                                  Remove
+                                </button>
+                              </div>
+                              <div className="admin-homesafe-fields">
+                                {[
+                                  { key: 'name', label: 'Product name' },
+                                  { key: 'description', label: 'Description', multiline: true },
+                                  { key: 'price', label: 'Price (NZD)', type: 'number' },
+                                  { key: 'currency', label: 'Currency' },
+                                  { key: 'imageUrl', label: 'Image URL' },
+                                  { key: 'sourceUrl', label: 'Supplier / source URL' },
+                                  { key: 'enquiryLabel', label: 'Enquiry button label' },
+                                  { key: 'safetyNote', label: 'Safety note', multiline: true },
+                                ].map(field => (
+                                  <label className="admin-form-field" key={field.key}>
+                                    <span>{field.label}</span>
+                                    {field.multiline ? (
+                                      <textarea
+                                        value={product[field.key] ?? ''}
+                                        onChange={event => handleHomeSafeProductChange(productIndex, field.key, event.target.value)}
+                                      />
+                                    ) : (
+                                      <input
+                                        type={field.type || 'text'}
+                                        min={field.type === 'number' ? '0' : undefined}
+                                        step={field.type === 'number' ? '0.01' : undefined}
+                                        value={product[field.key] ?? ''}
+                                        onChange={event => handleHomeSafeProductChange(productIndex, field.key, event.target.value)}
+                                      />
+                                    )}
+                                  </label>
+                                ))}
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      </section>
+                      <div className="admin-form-grid">
+                        {editableTextFields.map(field => {
+                          const fieldKey = field.path.join('.');
+                          const isLongText = field.value.length > 90 || field.value.includes('\n');
 
-                        return (
-                          <label key={fieldKey} className="admin-form-field">
-                            <span>{field.label}</span>
-                            {isLongText ? (
-                              <textarea
-                                value={field.value}
-                                onChange={event => handleTextFieldChange(field.path, event.target.value)}
-                              />
-                            ) : (
-                              <input
-                                type="text"
-                                value={field.value}
-                                onChange={event => handleTextFieldChange(field.path, event.target.value)}
-                              />
-                            )}
-                          </label>
-                        );
-                      })}
-                    </div>
+                          return (
+                            <label key={fieldKey} className="admin-form-field">
+                              <span>{field.label}</span>
+                              {isLongText ? (
+                                <textarea
+                                  value={field.value}
+                                  onChange={event => handleTextFieldChange(field.path, event.target.value)}
+                                />
+                              ) : (
+                                <input
+                                  type="text"
+                                  value={field.value}
+                                  onChange={event => handleTextFieldChange(field.path, event.target.value)}
+                                />
+                              )}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </>
                   ) : (
                     <div className="admin-note">
                       Form editor is unavailable while JSON is invalid. Switch to JSON Editor, fix syntax, then return to Form Editor.
